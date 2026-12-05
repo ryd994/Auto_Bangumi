@@ -139,13 +139,6 @@ const modeItems = computed<SelectItem[]>(() => [
   { id: 1, label: t('config.llm_set.mode_fallback'), value: 'fallback' },
   { id: 2, label: t('config.llm_set.mode_primary'), value: 'primary' },
 ]);
-const reasoningItems = computed<SelectItem[]>(() => [
-  { id: 1, label: t('config.llm_set.reasoning_auto'), value: 'auto' },
-  { id: 2, label: t('config.llm_set.reasoning_none'), value: 'none' },
-  { id: 3, label: t('config.llm_set.reasoning_low'), value: 'low' },
-  { id: 4, label: t('config.llm_set.reasoning_medium'), value: 'medium' },
-  { id: 5, label: t('config.llm_set.reasoning_high'), value: 'high' },
-]);
 
 const modelPlaceholder = computed(
   () => selected.value?.default_model || 'gpt-5-mini'
@@ -291,13 +284,6 @@ const tuningItems = computed(() => [
           :label="() => t('config.llm_set.mode')"
           type="select"
           :prop="{ items: modeItems }"
-        />
-
-        <ab-setting
-          v-model:data="llm.reasoning_effort"
-          :label="() => t('config.llm_set.reasoning_effort')"
-          type="select"
-          :prop="{ items: reasoningItems }"
         />
 
         <!-- 订阅类提供商：连接状态 chip 或 Connect 按钮 -->

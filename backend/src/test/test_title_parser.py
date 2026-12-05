@@ -576,24 +576,6 @@ class TestLLMParseErrorHandling:
     def teardown_method(self):
         title_parser_module.reset_cache()
 
-    async def test_reasoning_effort_is_passed_to_parser(self):
-        mock_parser = AsyncMock()
-        mock_parser.parse = AsyncMock(return_value=None)
-        with (
-            patch.object(
-                settings,
-                "llm",
-                LLM(enable=True, api_key="k", reasoning_effort="none"),
-            ),
-            patch(
-                "module.parser.title_parser._get_llm_parser",
-                return_value=mock_parser,
-            ) as mock_get_parser,
-        ):
-            await title_parser_module._llm_parse("some title")
-
-        assert mock_get_parser.call_args.args[0]["reasoning_effort"] == "none"
-
     async def test_llm_parser_exception_returns_none(self):
         mock_parser = AsyncMock()
         mock_parser.parse = AsyncMock(side_effect=RuntimeError("boom"))
