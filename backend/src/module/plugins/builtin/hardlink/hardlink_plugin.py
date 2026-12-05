@@ -14,7 +14,6 @@
 
 import asyncio
 import errno
-import filecmp
 import os
 import secrets
 import shutil
@@ -122,19 +121,17 @@ def _identity(path: Path) -> list[int]:
 
 
 def _same(src: Path, dst: Path) -> bool:
-    """dst 是 src 的硬链接、软链接，或内容相同的 copy2 副本。"""
+    """dst 是 src 的硬链接、软链接，或 copy2 的副本（大小与修改时间相同）。"""
     try:
         if os.path.samefile(src, dst):
             return True
     except OSError:  # 断开的软链接
         return False
     s, d = os.stat(src), os.lstat(dst)
-    if not stat.S_ISREG(d.st_mode) or (s.st_size, s.st_mtime_ns) != (
+    return stat.S_ISREG(d.st_mode) and (s.st_size, s.st_mtime_ns) == (
         d.st_size,
         d.st_mtime_ns,
-    ):
-        return False
-    return filecmp.cmp(src, dst, shallow=False)
+    )
 
 
 def _make(src: Path, dst: Path, cross_device: str) -> tuple[Status, str]:
@@ -175,17 +172,12 @@ def place(
     ident = _identity(src)
     if os.path.lexists(dst):
         here = _identity(dst)
-        if owned is not None and owned == [ident, here] and _same(src, dst):
+        # 指向源文件或是它的副本：即使记录没来得及写入（协程被取消、进程退出）
+        # 也认作本插件放置的，并补上记录
+        if _same(src, dst) or owned == [ident, here]:
             return "exists", "", [ident, here]
-        if owned is None:
-            # 只在没有所有权记录时通过硬链接/副本匹配采用目标；这处理的是
-            # 协程被取消、进程退出后记录来不及写入的情况。
-            if _same(src, dst):
-                return "exists", "", [ident, here]
-            return "conflict", "媒体库中已有同名文件且不是本插件创建的", None
-        # 先核对已有记录，避免新旧版本大小与修改时间相同时，把旧目标误判
-        # 为当前源文件的副本。记录不匹配时文件已被用户替换，不能覆盖。
-        if owned[1] != here:
+        # 目标被换成了别的文件（用户放的），不能覆盖
+        if owned is None or owned[1] != here:
             return "conflict", "媒体库中已有同名文件且不是本插件创建的", None
         # 否则是版本升级：同一集换成了新文件，替换插件之前创建的链接
     elif owned is not None and owned[0] == ident and not restore:
