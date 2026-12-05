@@ -33,6 +33,8 @@ export interface LLMProviderOverride {
 }
 /** LLM 解析模式（fallback：正则优先；primary：LLM 优先） */
 export type LLMParseMode = ['fallback', 'primary'];
+/** 推理强度；auto 保留提供商默认值 */
+export type LLMReasoningEffort = ['auto', 'none', 'low', 'medium', 'high'];
 
 export interface Program {
   rss_time: number;
@@ -114,6 +116,7 @@ export interface LLM {
   /** 自定义端点，仅 openai 提供商使用；空串表示官方 API */
   base_url: string;
   mode: TupleToUnion<LLMParseMode>;
+  reasoning_effort: TupleToUnion<LLMReasoningEffort>;
   /** 单次请求超时（秒） */
   timeout: number;
   /** 解析结果缓存时长（秒），0 = 关闭 */
@@ -239,6 +242,7 @@ export const initConfig: Config = {
     model: 'gpt-5-mini',
     base_url: '',
     mode: 'fallback',
+    reasoning_effort: 'auto',
     // 与 backend/src/module/models/config.py 的 LLM 默认值保持一致
     timeout: 20,
     cache_ttl: 900,
