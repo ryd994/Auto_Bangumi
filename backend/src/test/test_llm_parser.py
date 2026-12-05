@@ -127,6 +127,7 @@ class TestOpenAIProvider:
         parser._openai_client.chat.completions.parse = mock_create
 
         assert await parser.parse(RAW_TITLE) == EPISODE_DICT
+        assert mock_create.await_args is not None
         assert mock_create.await_args.kwargs["reasoning_effort"] == effort
 
     async def test_parse_api_error_returns_none(self):
@@ -194,6 +195,7 @@ class TestAnthropicProvider:
         parser._anthropic_client.messages.create = mock_create
 
         assert await parser.parse(RAW_TITLE) == EPISODE_DICT
+        assert mock_create.await_args is not None
         kwargs = mock_create.await_args.kwargs
         assert kwargs["thinking"] == {"type": "adaptive"}
         assert kwargs["output_config"]["effort"] == effort
@@ -211,6 +213,7 @@ class TestAnthropicProvider:
         parser._anthropic_client.messages.create = mock_create
 
         assert await parser.parse(RAW_TITLE) == EPISODE_DICT
+        assert mock_create.await_args is not None
         kwargs = mock_create.await_args.kwargs
         assert kwargs["thinking"] == {"type": "disabled"}
         assert "effort" not in kwargs["output_config"]
@@ -288,6 +291,7 @@ class TestGeminiProvider:
         parser._gemini_client.aio.models.generate_content = mock_generate
 
         assert await parser.parse(RAW_TITLE) == EPISODE_DICT
+        assert mock_generate.await_args is not None
         config = mock_generate.await_args.kwargs["config"]
         assert config.thinking_config.thinking_budget == 0
 
@@ -314,6 +318,7 @@ class TestGeminiProvider:
         parser._gemini_client.aio.models.generate_content = mock_generate
 
         assert await parser.parse(RAW_TITLE) == EPISODE_DICT
+        assert mock_generate.await_args is not None
         config = mock_generate.await_args.kwargs["config"]
         assert config.thinking_config.thinking_budget == expected_budget
 
@@ -330,6 +335,7 @@ class TestGeminiProvider:
         parser._gemini_client.aio.models.generate_content = mock_generate
 
         assert await parser.parse(RAW_TITLE) == EPISODE_DICT
+        assert mock_generate.await_args is not None
         config = mock_generate.await_args.kwargs["config"]
         assert config.thinking_config.thinking_level.value == "HIGH"
 
