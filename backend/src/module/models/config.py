@@ -4,6 +4,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from ab_sdk.llm import ReasoningEffort
 from ab_sdk.rename import CORE_ID
 
 
@@ -279,6 +280,10 @@ class LLM(BaseModel):
             "fallback: regex first, LLM only when regex fails; "
             "primary: LLM first, regex as safety net"
         ),
+    )
+    reasoning_effort: ReasoningEffort = Field(
+        default="auto",
+        description="LLM reasoning effort; auto preserves the provider default",
     )
     timeout: float = Field(default=20.0, ge=1.0, description="LLM request timeout")
     cache_ttl: int = Field(

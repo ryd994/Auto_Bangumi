@@ -18,7 +18,7 @@ import httpx2
 
 from module.network.request_url import proxy_url
 
-from .providers.base import AdapterContext
+from .providers.base import AdapterContext, ReasoningEffort
 from .providers.credentials import CredentialStore
 from .providers.registry import registry
 from .providers.schema import (
@@ -47,6 +47,7 @@ class LLMParser:
         model: str = "gpt-5-mini",
         base_url: str = "",
         timeout: float = 20.0,
+        reasoning_effort: ReasoningEffort = "auto",
     ) -> None:
         """初始化解析器并构建对应提供商的适配器。
 
@@ -56,6 +57,7 @@ class LLMParser:
             model: 模型名。
             base_url: 自定义端点；空串表示官方 API。
             timeout: 单次 LLM 请求超时秒数。
+            reasoning_effort: 推理强度；auto 使用提供商默认值。
 
         Raises:
             ValueError: api_key 为空（api_key 类提供商）或 provider 不受支持。
@@ -71,6 +73,7 @@ class LLMParser:
                 api_key=api_key,
                 base_url=base_url,
                 timeout=timeout,
+                reasoning_effort=reasoning_effort,
                 build_http_client=_build_http_client,
                 # 订阅类适配器 parse/list_models 时读取凭据；api_key 类忽略。
                 credentials=CredentialStore(provider),

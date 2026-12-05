@@ -17,6 +17,8 @@ from typing import Any, ClassVar, Literal, Optional
 import httpx2
 from pydantic import BaseModel
 
+type ReasoningEffort = Literal["auto", "none", "low", "medium", "high"]
+
 
 class ProviderInfo(BaseModel):
     """提供商静态描述，驱动前端表单与注册表列举。"""
@@ -67,6 +69,7 @@ class AdapterContext:
     api_key: str = ""
     base_url: str = ""
     timeout: float = 20.0
+    reasoning_effort: ReasoningEffort = "auto"
     # llm._build_http_client——代理感知的 httpx2 客户端工厂（保持其
     # patch 路径在 llm.py，因此以依赖注入方式传入）。
     build_http_client: Callable[[float], httpx2.AsyncClient] | None = None

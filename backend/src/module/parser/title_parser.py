@@ -129,6 +129,7 @@ async def _llm_parse(raw: str) -> Episode | None:
         "model": model,
         "base_url": base_url,
         "timeout": conf.timeout,
+        "reasoning_effort": conf.reasoning_effort,
         # 换号/断开时 bump → 单例重建；静默刷新不 bump（token 不进键）。
         "auth_gen": auth_generation(conf.provider),
     }

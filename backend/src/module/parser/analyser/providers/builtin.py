@@ -53,6 +53,11 @@ class OpenAIAdapter(LLMProviderAdapter):
     async def _parse_structured(self, raw: str) -> dict | None:
         import openai as openai_sdk
 
+        reasoning_effort = (
+            openai_sdk.omit
+            if self.ctx.reasoning_effort == "auto"
+            else self.ctx.reasoning_effort
+        )
         try:
             resp = await self._openai_client.chat.completions.parse(
                 model=self.model,
@@ -63,6 +68,7 @@ class OpenAIAdapter(LLMProviderAdapter):
                 response_format=Episode,
                 # temperature 置 0，让结果更稳定可复现
                 temperature=0,
+                reasoning_effort=reasoning_effort,
             )
             parsed = resp.choices[0].message.parsed
         except openai_sdk.OpenAIError as e:
@@ -78,6 +84,11 @@ class OpenAIAdapter(LLMProviderAdapter):
         import openai as openai_sdk
         from pydantic import ValidationError
 
+        reasoning_effort = (
+            openai_sdk.omit
+            if self.ctx.reasoning_effort == "auto"
+            else self.ctx.reasoning_effort
+        )
         try:
             resp = await self._openai_client.chat.completions.create(
                 model=self.model,
@@ -90,6 +101,7 @@ class OpenAIAdapter(LLMProviderAdapter):
                 ],
                 response_format={"type": "json_object"},
                 temperature=0,
+                reasoning_effort=reasoning_effort,
             )
             content = resp.choices[0].message.content
         except openai_sdk.OpenAIError as e:
@@ -137,16 +149,25 @@ class AnthropicAdapter(LLMProviderAdapter):
 
     async def parse(self, raw: str) -> dict | None:
         import anthropic
+        from anthropic.types import OutputConfigParam, ThinkingConfigParam
 
+        output_config: OutputConfigParam = {
+            "format": {"type": "json_schema", "schema": EPISODE_JSON_SCHEMA}
+        }
+        thinking: ThinkingConfigParam | anthropic.Omit = anthropic.omit
+        if self.ctx.reasoning_effort == "none":
+            thinking = {"type": "disabled"}
+        elif self.ctx.reasoning_effort != "auto":
+            thinking = {"type": "adaptive"}
+            output_config["effort"] = self.ctx.reasoning_effort
         try:
             resp = await self._anthropic_client.messages.create(
                 model=self.model,
                 max_tokens=1024,
                 system=DEFAULT_PROMPT,
                 messages=[{"role": "user", "content": raw}],
-                output_config={
-                    "format": {"type": "json_schema", "schema": EPISODE_JSON_SCHEMA}
-                },
+                output_config=output_config,
+                thinking=thinking,
             )
         except (
             anthropic.RateLimitError,
@@ -191,13 +212,34 @@ class GeminiAdapter(LLMProviderAdapter):
         from google.genai import errors as genai_errors
         from google.genai import types as genai_types
 
+        if self.ctx.reasoning_effort == "none":
+            config = genai_types.GenerateContentConfig(
+                response_mime_type="application/json",
+                thinking_config=genai_types.ThinkingConfig(thinking_budget=0),
+            )
+        elif self.ctx.reasoning_effort != "auto":
+            if "gemini-2.5" in self.model:
+                budget_by_effort = {"low": 1024, "medium": 8192, "high": 24576}
+                thinking_config = genai_types.ThinkingConfig(
+                    thinking_budget=budget_by_effort[self.ctx.reasoning_effort]
+                )
+            else:
+                thinking_config = genai_types.ThinkingConfig(
+                    thinking_level=self.ctx.reasoning_effort
+                )
+            config = genai_types.GenerateContentConfig(
+                response_mime_type="application/json",
+                thinking_config=thinking_config,
+            )
+        else:
+            config = genai_types.GenerateContentConfig(
+                response_mime_type="application/json"
+            )
         try:
             resp = await self._gemini_client.aio.models.generate_content(
                 model=self.model,
                 contents=f"{DEFAULT_PROMPT}\n{GEMINI_JSON_INSTRUCTION}\n\n{raw}",
-                config=genai_types.GenerateContentConfig(
-                    response_mime_type="application/json"
-                ),
+                config=config,
             )
             text = resp.text
         except genai_errors.APIError as e:
