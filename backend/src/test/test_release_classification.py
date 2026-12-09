@@ -14,6 +14,7 @@ NO_RELEASE = {
     "release": "0",
     "dev": "0",
     "build_test": "0",
+    "ghcr_dev": "0",
     "version": "Test",
 }
 
@@ -66,6 +67,7 @@ def test_stable_semver_tag_on_main_is_a_stable_release():
         "release": "1",
         "dev": "0",
         "build_test": "0",
+        "ghcr_dev": "0",
         "version": "3.3.4",
     }
 
@@ -92,8 +94,34 @@ def test_beta_semver_tag_is_a_dev_release():
         "release": "1",
         "dev": "1",
         "build_test": "0",
+        "ghcr_dev": "0",
         "version": "3.4.0-beta.1",
     }
+
+
+@pytest.mark.parametrize("ref_name", ["dev-feature", "dev-4.1.0", "dev-latest"])
+def test_dev_tag_builds_and_publishes_only_to_ghcr(ref_name):
+    assert classify_release(
+        event_name="push",
+        ref_type="tag",
+        ref_name=ref_name,
+    ) == {
+        "release": "0",
+        "dev": "0",
+        "build_test": "1",
+        "ghcr_dev": "1",
+        "version": ref_name,
+    }
+
+
+@pytest.mark.parametrize("ref_name", ["dev-", "dev-feature/broken", f"dev-{'x' * 125}"])
+def test_invalid_dev_docker_tag_is_rejected(ref_name):
+    with pytest.raises(ReleaseClassificationError, match="valid Docker tag"):
+        classify_release(
+            event_name="push",
+            ref_type="tag",
+            ref_name=ref_name,
+        )
 
 
 @pytest.mark.parametrize("pr_title", ["Doc update", "3.3.4", "3.4.0-beta.1"])
