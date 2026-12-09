@@ -112,11 +112,13 @@ jobs:
           echo "release: ${{ steps.classify.outputs.release }}"
           echo "dev: ${{ steps.classify.outputs.dev }}"
           echo "build_test: ${{ steps.classify.outputs.build_test }}"
+          echo "ghcr_dev: ${{ steps.classify.outputs.ghcr_dev }}"
           echo "version: ${{ steps.classify.outputs.version }}"
     outputs:
       release: ${{ steps.classify.outputs.release }}
       dev: ${{ steps.classify.outputs.dev }}
       build_test: ${{ steps.classify.outputs.build_test }}
+      ghcr_dev: ${{ steps.classify.outputs.ghcr_dev }}
       version: ${{ steps.classify.outputs.version }}
 
   build-webui:
@@ -209,6 +211,16 @@ jobs:
             type=raw,value=${{ needs.version-info.outputs.version }}
             type=raw,value=dev-latest
 
+      - name: Docker metadata GHCR dev tag
+        if: ${{ needs.version-info.outputs.ghcr_dev == 1 }}
+        id: meta-ghcr-dev
+        uses: docker/metadata-action@v5
+        with:
+          images: |
+            ghcr.io/${{ github.repository }}
+          tags: |
+            type=raw,value=${{ needs.version-info.outputs.version }}
+
       - name: Login to DockerHub
         if: ${{ needs.version-info.outputs.release == 1 }}
         uses: docker/login-action@v3
@@ -217,7 +229,7 @@ jobs:
           password: ${{ secrets.DOCKER_HUB_ACCESS_TOKEN }}
 
       - name: Login to ghcr.io
-        if: ${{ needs.version-info.outputs.release == 1 }}
+        if: ${{ needs.version-info.outputs.release == 1 || needs.version-info.outputs.ghcr_dev == 1 }}
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
@@ -261,7 +273,7 @@ jobs:
           cache-to: type=gha,scope=${{ github.workflow }},ignore-error=true
 
       - name: Build test
-        if: ${{ needs.version-info.outputs.release == 0 }}
+        if: ${{ needs.version-info.outputs.release == 0 && needs.version-info.outputs.ghcr_dev != 1 }}
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -271,6 +283,21 @@ jobs:
           build-args: |
             VERSION=${{ needs.version-info.outputs.version }}
           tags: estrellaxd/auto_bangumi:test
+          cache-from: type=gha,scope=${{ github.workflow }}
+          cache-to: type=gha,scope=${{ github.workflow }},ignore-error=true
+
+      - name: Build and push GHCR dev tag
+        if: ${{ needs.version-info.outputs.ghcr_dev == 1 }}
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          builder: ${{ steps.buildx.outputs.name }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          build-args: |
+            VERSION=${{ needs.version-info.outputs.version }}
+          tags: ${{ steps.meta-ghcr-dev.outputs.tags }}
+          labels: ${{ steps.meta-ghcr-dev.outputs.labels }}
           cache-from: type=gha,scope=${{ github.workflow }}
           cache-to: type=gha,scope=${{ github.workflow }},ignore-error=true
 

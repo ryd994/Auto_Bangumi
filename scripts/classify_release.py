@@ -12,6 +12,7 @@ from pathlib import Path
 
 STABLE_TAG = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+$")
 PRERELEASE_TAG = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+-(?:alpha|beta)\.[0-9]+$")
+DEV_TAG = re.compile(r"^dev-[A-Za-z0-9_.-]{1,124}$")
 
 
 class ReleaseClassificationError(ValueError):
@@ -27,7 +28,7 @@ def classify_release(
     pr_title: str = "",
     stable_tag_on_main: bool | None = None,
 ) -> dict[str, str]:
-    """Return the four outputs consumed by the release workflow.
+    """Return the outputs consumed by the release workflow.
 
     ``pr_title`` is accepted so callers can pass complete event metadata, but
     is deliberately never used as a version source.
@@ -37,8 +38,21 @@ def classify_release(
         "release": "0",
         "dev": "0",
         "build_test": "0",
+        "ghcr_dev": "0",
         "version": "Test",
     }
+
+    if ref_type == "tag" and ref_name.startswith("dev-"):
+        if not DEV_TAG.fullmatch(ref_name):
+            raise ReleaseClassificationError(
+                f"Dev tag {ref_name} is not a valid Docker tag"
+            )
+        return {
+            **result,
+            "build_test": "1",
+            "ghcr_dev": "1",
+            "version": ref_name,
+        }
 
     if ref_type == "tag" and STABLE_TAG.fullmatch(ref_name):
         if stable_tag_on_main is None:
