@@ -1,7 +1,14 @@
-import type { SessionSuccess, Update } from '#/auth';
+import type { AuthStatus, SessionSuccess, Update } from '#/auth';
 import type { ApiSuccess } from '#/api';
 
 export const apiAuth = {
+  async status() {
+    const { data } = await axios.get<AuthStatus>('api/v1/auth/status', {
+      silent: true,
+    });
+    return data;
+  },
+
   async login(username: string, password: string) {
     const formData = new URLSearchParams({
       username,

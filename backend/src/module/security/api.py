@@ -10,6 +10,10 @@ from module.application.auth import AuthenticationService
 from module.composition import auth_service
 from module.conf import settings
 from module.models.user import User
+from module.security.subnet_bypass import (
+    SUBNET_BYPASS_USERNAME,
+    request_matches_subnet_bypass,
+)
 
 from .ip_allowlist import _is_allowed
 
@@ -51,6 +55,7 @@ def get_auth_service() -> AuthenticationService:
 class CredentialKind(str, Enum):
     SESSION = "session"
     API_TOKEN = "api_token"
+    SUBNET_BYPASS = "subnet_bypass"
     DEVELOPMENT = "development"
 
 
@@ -85,6 +90,23 @@ async def get_principal(
             kind=CredentialKind.DEVELOPMENT,
         )
     service = service or auth_service
+
+    if request_matches_subnet_bypass(request):
+        user = await service.get_subnet_bypass_user()
+        if user is None or user.id is None or not user.enabled or not user.is_internal:
+            logger.error(
+                "Subnet authentication bypass is configured but its internal "
+                "user is unavailable"
+            )
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Subnet authentication bypass identity is unavailable",
+            )
+        return AuthPrincipal(
+            username=SUBNET_BYPASS_USERNAME,
+            kind=CredentialKind.SUBNET_BYPASS,
+            user=user,
+        )
 
     auth_header = request.headers.get("authorization", "")
     if auth_header:
@@ -122,8 +144,13 @@ async def get_current_user(
 async def require_session_principal(
     principal: Annotated[AuthPrincipal, Depends(get_principal)],
 ) -> AuthPrincipal:
-    """Require a real browser cookie session for account-control operations."""
-    if principal.kind is not CredentialKind.SESSION or principal.user is None:
+    """Require a session or trusted-subnet principal for account operations."""
+    if principal.kind not in (CredentialKind.SESSION, CredentialKind.SUBNET_BYPASS):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="A browser session or subnet bypass is required for this operation",
+        )
+    if principal.user is None:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="A browser session is required for this operation",

@@ -11,7 +11,7 @@ import type { PasskeyItem } from '#/passkey';
 export const usePasskey = createSharedComposable(() => {
   const message = useMessage();
   const { t } = useMyI18n();
-  const { isLoggedIn } = useAuth();
+  const { isAuthBypassed, isLoggedIn } = useAuth();
 
   // 状态
   const passkeys = ref<PasskeyItem[]>([]);
@@ -23,7 +23,7 @@ export const usePasskey = createSharedComposable(() => {
 
   // 加载 Passkey 列表
   async function loadPasskeys() {
-    if (!isLoggedIn.value) return;
+    if (!isLoggedIn.value || isAuthBypassed.value) return;
 
     try {
       loading.value = true;
@@ -37,6 +37,7 @@ export const usePasskey = createSharedComposable(() => {
 
   // 注册新 Passkey
   async function addPasskey(deviceName: string): Promise<boolean> {
+    if (isAuthBypassed.value) return false;
     try {
       await registerPasskey(deviceName);
       hasKnownPasskey.value = true;
@@ -62,6 +63,10 @@ export const usePasskey = createSharedComposable(() => {
     username?: string,
     options: { silent?: boolean } = {}
   ): Promise<boolean> {
+    if (isAuthBypassed.value) {
+      await router.replace({ name: 'Index' });
+      return true;
+    }
     try {
       await webauthnLogin(username);
       hasKnownPasskey.value = true;

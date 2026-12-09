@@ -5,7 +5,7 @@ definePage({
   name: 'Login',
 });
 
-const { user, login } = useAuth();
+const { isAuthBypassed, user, login } = useAuth();
 const { isSupported, hasKnownPasskey, loginWithPasskey } = usePasskey();
 
 const isPasskeyLoading = ref(false);
@@ -26,6 +26,7 @@ async function handlePasskeyLogin(silent = false) {
 // 用户取消则静默回落到密码表单（并解除自动弹出，见 usePasskey）。
 // 主动登出后的那一次跳转不自动弹（sessionStorage 标记）。
 onMounted(() => {
+  if (isAuthBypassed.value) return;
   if (sessionStorage.getItem('suppressPasskeyAutoPrompt')) {
     sessionStorage.removeItem('suppressPasskeyAutoPrompt');
     return;

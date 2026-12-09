@@ -9,11 +9,11 @@ import {
 import { abNaiveTheme } from './style/naive-theme';
 
 const { isDark } = useDarkMode();
-const { refresh, isLoggedIn } = useAuth();
+const { initialize, isAuthBypassed, refresh, isLoggedIn } = useAuth();
 
-if (isLoggedIn.value) {
-  refresh();
-}
+initialize().then(() => {
+  if (isLoggedIn.value && !isAuthBypassed.value) refresh();
+});
 
 const themeOverrides = computed(() =>
   isDark.value ? abNaiveTheme.dark : abNaiveTheme.light

@@ -15,6 +15,7 @@ const { running, onUpdate, offUpdate } = useAppInfo();
 const { showAddRss: showAddRSS, closeAddRss } = useAddRss();
 const { toggleModal: openSearch } = useSearchStore();
 const { isMobile } = useBreakpointQuery();
+const { isAuthBypassed } = useAuth();
 
 const showAccount = ref(false);
 const rssRule = ref(ruleTemplate);
@@ -72,6 +73,9 @@ const items = [
     },
   },
 ];
+const visibleItems = computed(() =>
+  isAuthBypassed.value ? items.filter((item) => item.id !== 7) : items
+);
 
 const { isDark } = useDarkMode();
 const onSearchFocus = ref(false);
@@ -134,14 +138,14 @@ onUnmounted(() => {
     <div class="topbar-right">
       <ab-notification-center />
       <ab-status-bar
-        :items="items"
+        :items="visibleItems"
         :running="running"
         @click-add="() => (showAddRSS = true)"
         @change-lang="changeLocale"
       />
     </div>
 
-    <ab-change-account v-model:show="showAccount" />
+    <ab-change-account v-if="!isAuthBypassed" v-model:show="showAccount" />
     <component
       :is="AddRss"
       v-if="AddRss"

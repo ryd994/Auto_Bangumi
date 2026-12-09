@@ -17,14 +17,19 @@ export function markSetupComplete() {
 }
 
 router.beforeEach(async (to) => {
-  const { isLoggedIn } = useAuth();
+  const { initialize, isAuthBypassed, isLoggedIn } = useAuth();
+  await initialize();
   const { type, url } = storeToRefs(usePlayerStore());
 
   // Check setup status once per session. Skip while logged in: a session can
   // only exist after setup completed, so an authed navigation never needs the
   // gate — and awaiting this network call here is what wedged the post-login
   // redirect when the initial check had failed (setupChecked still false).
-  if (!setupChecked && !isLoggedIn.value && to.path !== '/setup') {
+  if (
+    !setupChecked &&
+    (!isLoggedIn.value || isAuthBypassed.value) &&
+    to.path !== '/setup'
+  ) {
     try {
       const status = await apiSetup.getStatus();
       needSetup = status.need_setup;
@@ -41,6 +46,7 @@ router.beforeEach(async (to) => {
 
   // Prevent going to setup after it's completed
   if (to.path === '/setup' && setupChecked && !needSetup) {
+    if (isLoggedIn.value) return { name: 'Index' };
     return { name: 'Login' };
   }
 

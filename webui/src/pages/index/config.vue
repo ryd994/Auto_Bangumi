@@ -32,6 +32,7 @@ const configStore = useConfigStore();
 const { getConfig, setConfig } = configStore;
 const { dirtyGroups, isDirty } = storeToRefs(configStore);
 const { isMobileOrTablet } = useBreakpointQuery();
+const { isAuthBypassed } = useAuth();
 
 async function onDiscardClick() {
   const ok = await confirm({
@@ -228,7 +229,9 @@ const pluginTitles = computed(
     )
 );
 const sections = computed<ConfigSection[]>(() => [
-  ...baseSections,
+  ...baseSections.filter(
+    (section) => !isAuthBypassed.value || section.id !== 'passkey'
+  ),
   ...settingSlots.value.map((ui) => ({
     id: `plugin-${ui.plugin_id}-${ui.element}`,
     titleKey: `${ui.plugin_id}:${ui.element}`,

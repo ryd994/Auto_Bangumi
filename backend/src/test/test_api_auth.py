@@ -24,6 +24,7 @@ def service():
     service.refresh_session = AsyncMock()
     service.logout = AsyncMock(return_value=True)
     service.get_user = AsyncMock()
+    service.get_subnet_bypass_user = AsyncMock()
     service.update_current_user = AsyncMock()
     service.create_api_token_for_user_id = AsyncMock()
     return service
@@ -137,6 +138,19 @@ def test_me_returns_the_authenticated_principal_without_username_lookup(
     service.get_user.assert_not_awaited()
 
 
+def test_me_uses_subnet_bypass_internal_identity(client, service):
+    internal = persisted_user("_subnet_bypass")
+    internal.is_internal = True
+    service.get_subnet_bypass_user.return_value = internal
+    with patch("module.security.api.request_matches_subnet_bypass", return_value=True):
+        response = client.get("/api/v1/auth/me")
+
+    assert response.status_code == 200
+    assert response.json()["username"] == "_subnet_bypass"
+    assert response.json()["is_internal"] is True
+    service.authenticate_session.assert_not_awaited()
+
+
 def test_token_creation_uses_the_principal_user_id(client, service):
     service.authenticate_session.return_value = persisted_user("stale_username")
     service.create_api_token_for_user_id.return_value = (
@@ -211,3 +225,17 @@ def test_legacy_jwt_cookie_is_not_normal_authentication(client, service):
 @patch("module.security.api.DEV_AUTH_BYPASS", False)
 def test_me_requires_authentication(client):
     assert client.get("/api/v1/auth/me").status_code == 401
+
+
+def test_auth_status_reports_request_bypass_without_subnets(client):
+    with patch("module.api.auth.request_matches_subnet_bypass", return_value=True):
+        response = client.get("/api/v1/auth/status")
+    assert response.status_code == 200
+    assert response.json() == {"auth_bypassed": True}
+
+
+def test_auth_status_reports_normal_auth(client):
+    with patch("module.api.auth.request_matches_subnet_bypass", return_value=False):
+        response = client.get("/api/v1/auth/status")
+    assert response.status_code == 200
+    assert response.json() == {"auth_bypassed": False}

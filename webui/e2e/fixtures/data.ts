@@ -12,6 +12,7 @@ export interface UserPublic {
   id: number;
   username: string;
   enabled: boolean;
+  is_internal: boolean;
   created_at: string;
   updated_at: string;
 }

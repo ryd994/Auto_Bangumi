@@ -729,6 +729,7 @@
     "title": "Users & Access",
     "users": "Users",
     "users_hint": "All enabled users have the same permissions.",
+    "internal": "Internal",
     "tokens": "API tokens",
     "tokens_hint": "Tokens are stored as hashes and shown only once.",
     "add_user": "Add user",

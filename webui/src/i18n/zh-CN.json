@@ -729,6 +729,7 @@
     "title": "用户与访问控制",
     "users": "用户",
     "users_hint": "所有启用用户拥有相同权限。",
+    "internal": "内部账户",
     "tokens": "API 令牌",
     "tokens_hint": "令牌仅以哈希保存，明文只显示一次。",
     "add_user": "添加用户",

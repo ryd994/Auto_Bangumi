@@ -13,6 +13,7 @@ from module.security.ip_allowlist import (
     _parse_network,
     clear_network_cache,
 )
+from module.security.subnet_bypass import request_matches_subnet_bypass
 
 logger = logging.getLogger(__name__)
 
@@ -26,6 +27,9 @@ class McpAccessMiddleware(BaseHTTPMiddleware):
     """
 
     async def dispatch(self, request: Request, call_next):
+        if request_matches_subnet_bypass(request):
+            return await call_next(request)
+
         # Check bearer token first
         auth_header = request.headers.get("authorization", "")
         if auth_header.startswith("Bearer "):

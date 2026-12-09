@@ -63,8 +63,8 @@ function normalizeFastApiDetail(detail: unknown): string {
  * the login form) so it doesn't fight the login flow.
  */
 function handleAuthExpired() {
-  const { isLoggedIn } = useAuth();
-  isLoggedIn.value = false;
+  const { expireSession } = useAuth();
+  expireSession();
   const cur = router.currentRoute.value;
   if (cur.path !== '/login' && cur.name !== 'Login') {
     router.replace({ name: 'Login' });

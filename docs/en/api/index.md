@@ -19,16 +19,18 @@ curl -H "Authorization: Bearer $AB_TOKEN" http://your-host:7892/api/v1/status
 
 - If a request has an `Authorization` header, AB checks only that token. It ignores the cookie.
 - A request with no credential or a bad credential gets `401`.
-- The account endpoints (`/auth/update`, `/users`, `/tokens`, and Passkey registration and management) accept only a browser session. An API token gets `403`.
-- These endpoints need no authentication: `/auth/login`, `/passkey/auth/*`, the setup wizard `/setup/*` (`GET /setup/status` is always available; the other endpoints return `403` after setup is complete) and `/health` at the root path.
+- The account endpoints (`/auth/update`, `/users`, `/tokens`, and Passkey registration and management) accept a browser session or a source matching `AB_BYPASS_AUTH_SUBNETS`. The internal `_subnet_bypass` account cannot be modified, deleted, or given a Passkey. An API token gets `403`.
+- These endpoints need no authentication: `/auth/status`, `/auth/login`, `/passkey/auth/*`, the setup wizard `/setup/*` (`GET /setup/status` is always available; the other endpoints return `403` after setup is complete) and `/health` at the root path.
 - `/auth/refresh_token` and `/auth/logout` ignore the `Authorization` header. They use only the session cookie. `refresh_token` returns `401` if there is no valid cookie. `security.login_whitelist` limits login and Passkey login.
 - For local development, set the environment variable `AB_DEV_NO_AUTH=1` to skip all authentication. Do not set it in production.
+- In production, a comma-separated `AB_BYPASS_AUTH_SUBNETS` can bypass WebUI and backend login for clients behind a trusted gateway. Invalid CIDRs stop startup. See [Security Settings](/en/config/security) for proxy-trust and Cloudflare guidance.
 
 ## Authentication and accounts
 
 | Method | Path | Description |
 | --- | --- | --- |
 | `POST` | `/auth/login` | Log in with user name and password. Sets the session cookie |
+| `GET` | `/auth/status` | Report whether auth is bypassed for this source (boolean only) |
 | `POST` | `/auth/refresh_token` | Extend the current session |
 | `POST` | `/auth/logout` | End the current session and clear the cookie |
 | `GET` | `/auth/me` | The current user |
