@@ -950,8 +950,7 @@ MIGRATIONS: tuple[Migration, ...] = (
         ),
         (
             (
-                "ALTER TABLE user ADD COLUMN is_internal "
-                "BOOLEAN NOT NULL DEFAULT 0",
+                "ALTER TABLE user ADD COLUMN is_internal BOOLEAN NOT NULL DEFAULT 0",
                 column_exists("user", "is_internal"),
             ),
             (

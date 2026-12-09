@@ -93,9 +93,7 @@ async def test_subnet_bypass_uses_dedicated_internal_principal():
     service = MagicMock()
     service.get_subnet_bypass_user = AsyncMock(return_value=user)
 
-    with patch(
-        "module.security.api.request_matches_subnet_bypass", return_value=True
-    ):
+    with patch("module.security.api.request_matches_subnet_bypass", return_value=True):
         principal = await get_principal(
             request=_request("10.20.1.2"), token=None, service=service
         )
@@ -111,14 +109,10 @@ async def test_unavailable_internal_principal_fails_closed():
     service.get_subnet_bypass_user = AsyncMock(return_value=None)
 
     with (
-        patch(
-            "module.security.api.request_matches_subnet_bypass", return_value=True
-        ),
+        patch("module.security.api.request_matches_subnet_bypass", return_value=True),
         pytest.raises(HTTPException, match="unavailable") as exc_info,
     ):
-        await get_principal(
-            request=_request("10.20.1.2"), token=None, service=service
-        )
+        await get_principal(request=_request("10.20.1.2"), token=None, service=service)
     assert exc_info.value.status_code == 503
 
 
@@ -148,16 +142,17 @@ async def test_internal_user_is_created_once_and_cannot_login(db_engine):
         assert first.id == second.id
         assert first.username == SUBNET_BYPASS_USERNAME
         assert first.is_internal is True
-        assert await db.user.authenticate_credentials(
-            SUBNET_BYPASS_USERNAME, first.password
-        ) is None
+        assert (
+            await db.user.authenticate_credentials(
+                SUBNET_BYPASS_USERNAME, first.password
+            )
+            is None
+        )
 
         with pytest.raises(ValueError, match="reserved"):
             await db.user.create_user(SUBNET_BYPASS_USERNAME, "other-password")
         with pytest.raises(ValueError, match="cannot be modified"):
-            await db.user.update_user_by_id(
-                first.id, UserUpdate(username="human_name")
-            )
+            await db.user.update_user_by_id(first.id, UserUpdate(username="human_name"))
         with pytest.raises(ValueError, match="cannot be deleted"):
             await db.user.delete_user(first.id)
 

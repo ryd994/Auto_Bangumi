@@ -24,9 +24,7 @@ def parse_bypass_subnets(
     for raw_entry in raw_value.split(","):
         entry = raw_entry.strip()
         if not entry:
-            raise SubnetBypassConfigError(
-                f"{ENV_NAME} contains an empty subnet entry"
-            )
+            raise SubnetBypassConfigError(f"{ENV_NAME} contains an empty subnet entry")
         try:
             network = ipaddress.ip_network(entry, strict=False)
         except ValueError as exc:
@@ -42,7 +40,9 @@ def _load_subnets_from_environment():
     try:
         return parse_bypass_subnets(os.environ.get(ENV_NAME))
     except SubnetBypassConfigError as exc:
-        raise RuntimeError(f"Invalid authentication bypass configuration: {exc}") from exc
+        raise RuntimeError(
+            f"Invalid authentication bypass configuration: {exc}"
+        ) from exc
 
 
 BYPASS_AUTH_SUBNETS = _load_subnets_from_environment()

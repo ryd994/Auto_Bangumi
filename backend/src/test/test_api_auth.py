@@ -142,9 +142,7 @@ def test_me_uses_subnet_bypass_internal_identity(client, service):
     internal = persisted_user("_subnet_bypass")
     internal.is_internal = True
     service.get_subnet_bypass_user.return_value = internal
-    with patch(
-        "module.security.api.request_matches_subnet_bypass", return_value=True
-    ):
+    with patch("module.security.api.request_matches_subnet_bypass", return_value=True):
         response = client.get("/api/v1/auth/me")
 
     assert response.status_code == 200
@@ -237,9 +235,7 @@ def test_auth_status_reports_request_bypass_without_subnets(client):
 
 
 def test_auth_status_reports_normal_auth(client):
-    with patch(
-        "module.api.auth.request_matches_subnet_bypass", return_value=False
-    ):
+    with patch("module.api.auth.request_matches_subnet_bypass", return_value=False):
         response = client.get("/api/v1/auth/status")
     assert response.status_code == 200
     assert response.json() == {"auth_bypassed": False}
