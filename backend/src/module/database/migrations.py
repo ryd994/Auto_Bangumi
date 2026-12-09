@@ -937,6 +937,29 @@ MIGRATIONS: tuple[Migration, ...] = (
         ),
         data_step=_strip_search_keyword_episodes,
     ),
+    Migration(
+        29,
+        "mark dedicated subnet authentication bypass user",
+        (
+            "ALTER TABLE user ADD COLUMN is_internal BOOLEAN NOT NULL DEFAULT 0",
+            "CREATE INDEX ix_user_is_internal ON user(is_internal)",
+        ),
+        all_checks(
+            column_exists("user", "is_internal"),
+            index_exists("user", "ix_user_is_internal"),
+        ),
+        (
+            (
+                "ALTER TABLE user ADD COLUMN is_internal "
+                "BOOLEAN NOT NULL DEFAULT 0",
+                column_exists("user", "is_internal"),
+            ),
+            (
+                "CREATE INDEX ix_user_is_internal ON user(is_internal)",
+                index_exists("user", "ix_user_is_internal"),
+            ),
+        ),
+    ),
 )
 
 # 由迁移列表派生，新增迁移时无需手动同步

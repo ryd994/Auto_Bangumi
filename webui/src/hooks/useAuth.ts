@@ -7,7 +7,16 @@ export const useAuth = createSharedComposable(() => {
   const message = useMessage();
   const { t } = useMyI18n();
 
-  const isLoggedIn = useLocalStorage('isLoggedIn', false);
+  const sessionLoggedIn = useLocalStorage('isLoggedIn', false);
+  const isAuthBypassed = ref(false);
+  const initialized = ref(false);
+  let initialization: Promise<void> | null = null;
+  const isLoggedIn = computed({
+    get: () => isAuthBypassed.value || sessionLoggedIn.value,
+    set: (value: boolean) => {
+      sessionLoggedIn.value = value;
+    },
+  });
 
   const user = reactive<User>({
     username: '',
@@ -17,6 +26,30 @@ export const useAuth = createSharedComposable(() => {
   function clearUser() {
     user.username = '';
     user.password = '';
+  }
+
+  function initialize(): Promise<void> {
+    if (!initialization) {
+      initialization = apiAuth
+        .status()
+        .then((status) => {
+          isAuthBypassed.value = status.auth_bypassed;
+        })
+        .catch(() => {
+          isAuthBypassed.value = false;
+        })
+        .finally(() => {
+          initialized.value = true;
+        });
+    }
+    return initialization;
+  }
+
+  function expireSession() {
+    sessionLoggedIn.value = false;
+    isAuthBypassed.value = false;
+    initialized.value = false;
+    initialization = null;
   }
 
   function formVerify() {
@@ -35,6 +68,9 @@ export const useAuth = createSharedComposable(() => {
   }
 
   function login() {
+    if (isAuthBypassed.value) {
+      return router.replace({ name: 'Index' });
+    }
     if (!formVerify()) return Promise.resolve();
 
     // 返回 promise：登录页据此维持 loading 状态、等待跳转完成
@@ -53,7 +89,7 @@ export const useAuth = createSharedComposable(() => {
       });
   }
 
-  const { execute: logout } = useApi(apiAuth.logout, {
+  const { execute: logoutSession } = useApi(apiAuth.logout, {
     showMessage: true,
     onSuccess() {
       clearUser();
@@ -65,6 +101,11 @@ export const useAuth = createSharedComposable(() => {
     },
   });
 
+  async function logout() {
+    if (isAuthBypassed.value) return;
+    return logoutSession();
+  }
+
   const { execute: refresh } = useApi(apiAuth.refresh, {
     showMessage: false,
     onSuccess() {
@@ -73,6 +114,7 @@ export const useAuth = createSharedComposable(() => {
   });
 
   function update() {
+    if (isAuthBypassed.value) return;
     if (!formVerify()) return;
 
     return apiAuth
@@ -90,8 +132,12 @@ export const useAuth = createSharedComposable(() => {
 
   return {
     isLoggedIn,
+    isAuthBypassed,
+    initialized,
     user,
 
+    initialize,
+    expireSession,
     login,
     logout,
     refresh,

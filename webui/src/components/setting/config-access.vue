@@ -212,13 +212,18 @@ function tokenStatus(token: ApiTokenPublic): ApiTokenStatus {
           <div class="row-main">
             <strong>{{ user.username }}</strong>
             <ab-tag
+              v-if="user.is_internal"
+              type="neutral"
+              :title="$t('access.internal')"
+            />
+            <ab-tag
               :type="user.enabled ? 'success' : 'neutral'"
               :title="
                 user.enabled ? $t('access.enabled') : $t('access.disabled')
               "
             />
           </div>
-          <div class="row-actions">
+          <div v-if="!user.is_internal" class="row-actions">
             <ab-switch
               :model-value="user.enabled"
               :aria-label="

@@ -2,8 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Cookie, Depends, HTTPException, status
-from fastapi.responses import Response
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, status
 from fastapi.security import OAuth2PasswordRequestForm
 
 from module.application.auth import (
@@ -15,6 +14,7 @@ from module.application.auth import (
 from module.models import APIResponse
 from module.models.user import (
     AuthenticationSuccess,
+    AuthStatus,
     UserCredentialsUpdate,
     UserPublic,
     UserUpdate,
@@ -26,6 +26,7 @@ from module.security.api import (
     get_principal,
     require_session_principal,
 )
+from module.security.subnet_bypass import request_matches_subnet_bypass
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -45,6 +46,13 @@ def _issue_session(token: str, response: Response) -> AuthenticationSuccess:
         samesite="strict",
     )
     return AuthenticationSuccess()
+
+
+@router.get("/status", response_model=AuthStatus)
+async def auth_status(request: Request, response: Response):
+    """Return whether this request is covered by an authentication bypass."""
+    response.headers["Cache-Control"] = "no-store, private"
+    return AuthStatus(auth_bypassed=request_matches_subnet_bypass(request))
 
 
 @router.post(

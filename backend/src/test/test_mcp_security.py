@@ -151,6 +151,20 @@ class TestMcpAccessMiddleware:
         assert response.status_code == 200
         assert response.text == "ok"
 
+    def test_subnet_auth_bypass_passes_without_mcp_whitelist(self):
+        mock_settings = _make_mcp_settings(mcp_whitelist=[])
+        app = _patch_client_ip(_make_app(), "10.20.1.10")
+        with (
+            patch("module.mcp.security.settings", mock_settings),
+            patch(
+                "module.mcp.security.request_matches_subnet_bypass",
+                return_value=True,
+            ),
+        ):
+            client = TestClient(app, raise_server_exceptions=False)
+            response = client.get("/")
+        assert response.status_code == 200
+
     def test_denied_ip_blocked(self):
         mock_settings = _make_mcp_settings(mcp_whitelist=["127.0.0.0/8"])
         app = _patch_client_ip(_make_app(), "8.8.8.8")

@@ -78,6 +78,16 @@ describe('Auth API Data Structures', () => {
       vi.clearAllMocks();
     });
 
+    it('should GET api/v1/auth/status silently for startup auth state', async () => {
+      (axios.get as any).mockResolvedValue({
+        data: { auth_bypassed: true },
+      });
+      await expect(apiAuth.status()).resolves.toEqual({ auth_bypassed: true });
+      expect(axios.get).toHaveBeenCalledWith('api/v1/auth/status', {
+        silent: true,
+      });
+    });
+
     it('should POST api/v1/auth/login with form-encoded credentials when logging in', async () => {
       (axios.post as any).mockResolvedValue({ data: mockSessionSuccess });
       await apiAuth.login('testuser', 'testpassword');

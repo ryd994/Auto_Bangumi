@@ -96,6 +96,11 @@ async def get_registration_options(
     user = principal.user
     if user is None:
         raise HTTPException(status_code=403, detail="A browser session is required")
+    if getattr(user, "is_internal", False) is True:
+        raise HTTPException(
+            status_code=403,
+            detail="Passkeys cannot be registered for an internal user",
+        )
     username = principal.username
     user_id = _require_user_id(user)
 
@@ -133,6 +138,11 @@ async def verify_registration(
     user = principal.user
     if user is None:
         raise HTTPException(status_code=403, detail="A browser session is required")
+    if getattr(user, "is_internal", False) is True:
+        raise HTTPException(
+            status_code=403,
+            detail="Passkeys cannot be registered for an internal user",
+        )
     username = principal.username
     user_id = _require_user_id(user)
 
@@ -208,12 +218,21 @@ async def get_passkey_login_options(
             user = result.scalar_one_or_none()
 
             passkeys = []
-            if user:
+            if (
+                user
+                and getattr(user, "is_internal", False) is not True
+                and user.enabled
+            ):
                 user_id = _require_user_id(user)
                 passkey_db = PasskeyDatabase(session)
                 passkeys = await passkey_db.get_passkeys_by_user_id(user_id)
 
-            if not user or not passkeys:
+            if (
+                not user
+                or getattr(user, "is_internal", False) is True
+                or not user.enabled
+                or not passkeys
+            ):
                 # Same response whether the username doesn't exist or simply
                 # has no passkeys registered, so this endpoint can't be used
                 # to enumerate valid usernames.

@@ -75,6 +75,15 @@ async def _require_default_admin_or_authenticated(
         if request.headers.get("authorization"):
             raise
     else:
+        if principal.kind is CredentialKind.SUBNET_BYPASS:
+            async with Database() as db:
+                user = await db.user.find_user("admin")
+                if user is None or user.is_internal or user.id is None:
+                    raise HTTPException(
+                        status_code=403,
+                        detail="Setup administrator is not available.",
+                    )
+                return user.id
         if principal.kind is CredentialKind.SESSION:
             if principal.user is None or principal.user.id is None:
                 raise HTTPException(status_code=403, detail="Invalid setup session")

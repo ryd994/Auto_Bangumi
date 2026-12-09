@@ -48,6 +48,10 @@ class AuthenticationService:
         async with self._database_factory() as db:
             return await db.auth.authenticate_session(token)
 
+    async def get_subnet_bypass_user(self) -> User | None:
+        async with self._database_factory() as db:
+            return await db.user.get_subnet_bypass_user()
+
     async def authenticate_api_token(
         self, token: str, *, scope: str = "api"
     ) -> User | None:
@@ -86,6 +90,7 @@ class AuthenticationService:
             if (
                 user is None
                 or not user.enabled
+                or user.is_internal
                 or not await db.auth.passkey_belongs_to_user(user_id, credential_id)
             ):
                 raise AuthenticationError("User is not available")

@@ -26,7 +26,7 @@ const props = withDefaults(
 );
 
 const { t, lang } = useMyI18n();
-const { logout } = useAuth();
+const { isAuthBypassed, logout } = useAuth();
 const route = useRoute();
 const { isMobile, isTablet, isMobileOrTablet } = useBreakpointQuery();
 const { isDark, toggle: toggleDark } = useDarkMode();
@@ -183,7 +183,7 @@ function Exit() {
               {{ isDark ? $t('theme.light') : $t('theme.dark') }}
             </div>
           </button>
-          <Exit />
+          <Exit v-if="!isAuthBypassed" />
         </div>
       </div>
     </div>
@@ -219,7 +219,7 @@ function Exit() {
               <Moon v-if="!isDark" :size="20" />
               <Sun v-else :size="20" />
             </button>
-            <Exit />
+            <Exit v-if="!isAuthBypassed" />
           </div>
         </div>
       </div>

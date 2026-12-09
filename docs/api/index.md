@@ -19,16 +19,18 @@ curl -H "Authorization: Bearer $AB_TOKEN" http://your-host:7892/api/v1/status
 
 - 请求带 `Authorization` 头时，AB 只校验该令牌，不再看 Cookie。
 - 未认证或凭据无效返回 `401`。
-- 账户管理端点（`/auth/update`、`/users`、`/tokens`、Passkey 的注册与管理）只接受浏览器会话，用 API 令牌访问返回 `403`。
-- 以下端点不需要认证：`/auth/login`、`/passkey/auth/*`、设置向导 `/setup/*`（`GET /setup/status` 始终可用，其它端点在设置完成后返回 `403`）和根路径的 `/health`。
+- 账户管理端点（`/auth/update`、`/users`、`/tokens`、Passkey 的注册与管理）接受浏览器会话；来源命中 `AB_BYPASS_AUTH_SUBNETS` 时也可访问，但内部 `_subnet_bypass` 账户本身不能修改、删除或注册 Passkey。API 令牌访问返回 `403`。
+- 以下端点不需要认证：`/auth/status`、`/auth/login`、`/passkey/auth/*`、设置向导 `/setup/*`（`GET /setup/status` 始终可用，其它端点在设置完成后返回 `403`）和根路径的 `/health`。
 - `/auth/refresh_token` 与 `/auth/logout` 不看 `Authorization` 头，只使用会话 Cookie。`refresh_token` 没有有效 Cookie 时返回 `401`。登录与 Passkey 登录受 `security.login_whitelist` 限制。
 - 本地开发时，设置环境变量 `AB_DEV_NO_AUTH=1` 可跳过全部认证。不要在生产环境中设置它。
+- 生产环境可设置逗号分隔的 `AB_BYPASS_AUTH_SUBNETS`，为受保护代理后的匹配来源跳过 WebUI 与后端登录。非法 CIDR 会阻止启动；配置与 Cloudflare 部署安全要求见[安全设置](/config/security)。
 
 ## 认证与账户
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | `POST` | `/auth/login` | 用户名和密码登录，设置会话 Cookie |
+| `GET` | `/auth/status` | 返回当前来源是否启用了认证绕过（仅布尔值） |
 | `POST` | `/auth/refresh_token` | 延长当前会话 |
 | `POST` | `/auth/logout` | 注销当前会话并清除 Cookie |
 | `GET` | `/auth/me` | 当前用户 |

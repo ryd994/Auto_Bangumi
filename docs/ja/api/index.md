@@ -19,16 +19,18 @@ curl -H "Authorization: Bearer $AB_TOKEN" http://your-host:7892/api/v1/status
 
 - リクエストに `Authorization` ヘッダーがある場合、AB はそのトークンだけを検証し、Cookie は見ません。
 - 認証情報がない、または無効な場合は `401` を返します。
-- アカウント管理のエンドポイント（`/auth/update`、`/users`、`/tokens`、Passkey の登録と管理）はブラウザセッションだけを受け付けます。API トークンでは `403` を返します。
-- 次のエンドポイントは認証不要です：`/auth/login`、`/passkey/auth/*`、セットアップウィザード `/setup/*`（`GET /setup/status` は常に使えます。その他はセットアップ完了後 `403`）、ルートパスの `/health`。
+- アカウント管理のエンドポイント（`/auth/update`、`/users`、`/tokens`、Passkey の登録と管理）は、ブラウザセッションまたは `AB_BYPASS_AUTH_SUBNETS` に一致した送信元を受け付けます。内部 `_subnet_bypass` アカウント自体の変更・削除・Passkey登録はできません。API トークンでは `403` を返します。
+- 次のエンドポイントは認証不要です：`/auth/status`、`/auth/login`、`/passkey/auth/*`、セットアップウィザード `/setup/*`（`GET /setup/status` は常に使えます。その他はセットアップ完了後 `403`）、ルートパスの `/health`。
 - `/auth/refresh_token` と `/auth/logout` は `Authorization` ヘッダーを見ず、セッション Cookie だけを使います。`refresh_token` は有効な Cookie がないと `401` を返します。ログインと Passkey ログインは `security.login_whitelist` で制限されます。
 - ローカル開発では、環境変数 `AB_DEV_NO_AUTH=1` を設定するとすべての認証を省略します。本番環境では設定しないでください。
+- 本番ではカンマ区切りの `AB_BYPASS_AUTH_SUBNETS` を設定すると、信頼済みゲートウェイ後方の一致したクライアントで WebUI とバックエンドのログインを省略できます。無効なCIDRは起動失敗になります。プロキシとCloudflareの設定は[セキュリティ設定](/ja/config/security)を参照してください。
 
 ## 認証とアカウント
 
 | メソッド | パス | 説明 |
 | --- | --- | --- |
 | `POST` | `/auth/login` | ユーザー名とパスワードでログインし、セッション Cookie を設定 |
+| `GET` | `/auth/status` | 現在の送信元で認証が省略されるかを真偽値だけで返す |
 | `POST` | `/auth/refresh_token` | 現在のセッションを延長 |
 | `POST` | `/auth/logout` | 現在のセッションを終了し、Cookie を削除 |
 | `GET` | `/auth/me` | 現在のユーザー |

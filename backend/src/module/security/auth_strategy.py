@@ -90,7 +90,11 @@ class PasskeyAuthStrategy(AuthStrategy):
                 select(User).where(User.id == passkey.user_id)
             )
             user = result.scalar_one_or_none()
-            if not user or not user.enabled:
+            if (
+                not user
+                or not user.enabled
+                or getattr(user, "is_internal", False) is True
+            ):
                 return ResponseModel(
                     status_code=401,
                     status=False,

@@ -20,6 +20,7 @@ vi.mock('@/router', () => ({
 
 vi.mock('@/api/auth', () => ({
   apiAuth: {
+    status: vi.fn(),
     login: vi.fn(),
     logout: vi.fn(),
     refresh: vi.fn(),
@@ -51,12 +52,39 @@ vi.mock('@/hooks/useMyI18n', () => ({
 const replace = router.replace as ReturnType<typeof vi.fn>;
 const apiLogin = apiAuth.login as ReturnType<typeof vi.fn>;
 const apiUpdate = apiAuth.update as ReturnType<typeof vi.fn>;
+const apiStatus = apiAuth.status as ReturnType<typeof vi.fn>;
 const passkeyLogin = webauthnLogin as unknown as ReturnType<typeof vi.fn>;
 
 describe('login redirect', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
+    apiStatus.mockResolvedValue({ auth_bypassed: false });
+    const { expireSession } = withSetup(() => useAuth());
+    expireSession();
+  });
+
+  it('should initialize as authenticated without a session when bypassed', async () => {
+    apiStatus.mockResolvedValue({ auth_bypassed: true });
+    const { initialize, isAuthBypassed, isLoggedIn } = withSetup(() =>
+      useAuth()
+    );
+
+    await initialize();
+
+    expect(isAuthBypassed.value).toBe(true);
+    expect(isLoggedIn.value).toBe(true);
+  });
+
+  it('should not call password login when subnet bypass is active', async () => {
+    apiStatus.mockResolvedValue({ auth_bypassed: true });
+    const { initialize, login } = withSetup(() => useAuth());
+    await initialize();
+
+    await login();
+
+    expect(apiLogin).not.toHaveBeenCalled();
+    expect(replace).toHaveBeenCalledWith({ name: 'Index' });
   });
 
   it('should navigate to Index after a successful password login', async () => {

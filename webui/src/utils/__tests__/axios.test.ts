@@ -12,6 +12,9 @@ import { router } from '@/router';
 import { useAuth } from '@/hooks/useAuth';
 
 const isLoggedIn = ref(true);
+const expireSession = vi.fn(() => {
+  isLoggedIn.value = false;
+});
 const messageError = vi.fn();
 
 vi.mock('@/router', () => ({
@@ -23,7 +26,7 @@ vi.mock('@/router', () => ({
 }));
 
 vi.mock('@/hooks/useAuth', () => ({
-  useAuth: () => ({ isLoggedIn }),
+  useAuth: () => ({ isLoggedIn, expireSession }),
 }));
 
 vi.mock('@/hooks/useMyI18n', () => ({

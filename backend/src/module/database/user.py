@@ -1,4 +1,5 @@
 import logging
+import secrets
 from datetime import UTC, datetime
 
 from fastapi import HTTPException
@@ -8,6 +9,7 @@ from sqlmodel import col, func, select
 
 from module.models.user import User, UserUpdate
 from module.security.password import get_password_hash, verify_password
+from module.security.subnet_bypass import SUBNET_BYPASS_USERNAME
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +38,7 @@ class UserDatabase:
         user = await self.find_user(username)
         if (
             user is None
+            or user.is_internal
             or not user.enabled
             or not verify_password(password, user.password)
         ):
@@ -50,6 +53,8 @@ class UserDatabase:
         return list(result.scalars().all())
 
     async def create_user(self, username: str, password: str) -> User:
+        if username == SUBNET_BYPASS_USERNAME:
+            raise ValueError(f"Username {SUBNET_BYPASS_USERNAME} is reserved")
         user = User(username=username, password=get_password_hash(password))
         self.session.add(user)
         try:
@@ -62,7 +67,9 @@ class UserDatabase:
 
     async def _enabled_count(self) -> int:
         result = await self.session.execute(
-            select(func.count()).select_from(User).where(col(User.enabled).is_(True))
+            select(func.count())
+            .select_from(User)
+            .where(col(User.enabled).is_(True), col(User.is_internal).is_(False))
         )
         return int(result.scalar_one())
 
@@ -75,9 +82,13 @@ class UserDatabase:
         user = await self.session.get(User, user_id)
         if user is None:
             raise ValueError("User not found")
+        if user.is_internal:
+            raise ValueError("Internal user cannot be modified")
         if data.enabled is False and user.enabled and await self._enabled_count() <= 1:
             raise ValueError("Cannot disable the last enabled user")
         if data.username is not None and data.username != user.username:
+            if data.username == SUBNET_BYPASS_USERNAME:
+                raise ValueError(f"Username {SUBNET_BYPASS_USERNAME} is reserved")
             if await self.find_user(data.username) is not None:
                 raise ValueError("Username already exists")
             user.username = data.username
@@ -104,6 +115,8 @@ class UserDatabase:
         user = await self.session.get(User, user_id)
         if user is None:
             return False
+        if user.is_internal:
+            raise ValueError("Internal user cannot be deleted")
         if user.enabled and await self._enabled_count() <= 1:
             raise ValueError("Cannot delete the last enabled user")
         await self.session.delete(user)
@@ -138,3 +151,36 @@ class UserDatabase:
         self.session.add(user)
         await self.session.commit()
         logger.info("Created default admin user")
+
+    async def ensure_subnet_bypass_user(self) -> User:
+        existing = await self.find_user(SUBNET_BYPASS_USERNAME)
+        if existing is not None:
+            if not existing.is_internal:
+                raise RuntimeError(
+                    f"Username {SUBNET_BYPASS_USERNAME!r} is reserved for "
+                    "subnet authentication bypass but belongs to a normal user"
+                )
+            if not existing.enabled:
+                existing.enabled = True
+                existing.updated_at = datetime.now(UTC)
+                self.session.add(existing)
+                await self.session.commit()
+                await self.session.refresh(existing)
+            return existing
+
+        user = User(
+            username=SUBNET_BYPASS_USERNAME,
+            password=get_password_hash(secrets.token_urlsafe(48)),
+            is_internal=True,
+        )
+        self.session.add(user)
+        await self.session.commit()
+        await self.session.refresh(user)
+        logger.info("Created dedicated subnet authentication bypass user")
+        return user
+
+    async def get_subnet_bypass_user(self) -> User | None:
+        user = await self.find_user(SUBNET_BYPASS_USERNAME)
+        if user is None or not user.is_internal or not user.enabled:
+            return None
+        return user

@@ -17,6 +17,11 @@ class User(SQLModel, table=True):
     )
     password: str = Field(default="", min_length=8)
     enabled: bool = Field(default=True, index=True)
+    is_internal: bool = Field(
+        default=False,
+        index=True,
+        sa_column_kwargs={"server_default": "0"},
+    )
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
@@ -49,6 +54,7 @@ class UserPublic(SQLModel):
     id: int
     username: str
     enabled: bool
+    is_internal: bool
     created_at: datetime
     updated_at: datetime
 
@@ -57,3 +63,7 @@ class AuthenticationSuccess(SQLModel):
     """Non-secret response shared by every browser-session issuing endpoint."""
 
     authenticated: Literal[True] = True
+
+
+class AuthStatus(SQLModel):
+    auth_bypassed: bool

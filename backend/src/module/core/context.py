@@ -11,6 +11,7 @@ import time
 
 from module.checker import Checker
 from module.conf import VERSION, settings
+from module.database import Database
 from module.downloader.download_client import clear_credential_latch
 from module.downloader.download_client import shutdown as downloader_shutdown
 from module.models import ResponseModel
@@ -23,6 +24,7 @@ from module.plugin import PluginManager
 from module.plugin.host import get_registry, set_bus, set_runner
 from module.rss import RSSAnalyser
 from module.searcher.searcher import reset_cache as reset_poster_cache
+from module.security.subnet_bypass import subnet_bypass_enabled
 from module.update.auth import migrate_legacy_auth_tokens
 from module.update.startup import cache_image, first_run, run_migrations
 from module.update.version_check import refuse_legacy_data
@@ -224,6 +226,7 @@ class AppContext:
         if not Checker.check_database():
             await first_run()
             await migrate_legacy_auth_tokens()
+            await self._ensure_subnet_bypass_user()
             logger.info("No db file exists, create database file.")
             self.first_run_boot = True
             self._startup_done = True
@@ -233,10 +236,18 @@ class AppContext:
         # 每次启动都检查 schema 版本，补跑新增或上次中断的迁移。
         await run_migrations()
         await migrate_legacy_auth_tokens()
+        await self._ensure_subnet_bypass_user()
         if not Checker.check_img_cache():
             logger.info("No image cache exists, create image cache.")
             await cache_image()
         self._startup_done = True
+
+    @staticmethod
+    async def _ensure_subnet_bypass_user() -> None:
+        if not subnet_bypass_enabled():
+            return
+        async with Database() as db:
+            await db.user.ensure_subnet_bypass_user()
 
     # ------------------------------------------------------------------ tasks
 

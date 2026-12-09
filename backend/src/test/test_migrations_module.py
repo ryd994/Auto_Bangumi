@@ -556,6 +556,32 @@ class TestRunMigrations:
             assert user[3] is not None
             assert get_schema_version(conn) == CURRENT_SCHEMA_VERSION
 
+    def test_v29_marks_internal_users(self, monkeypatch):
+        engine = _make_v0_engine()
+        _run_through_version(engine, 28, monkeypatch)
+        assert "is_internal" not in _columns(engine, "user")
+
+        run_migrations(engine)
+
+        assert "is_internal" in _columns(engine, "user")
+        user_indexes = {index["name"] for index in inspect(engine).get_indexes("user")}
+        assert "ix_user_is_internal" in user_indexes
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "INSERT INTO user "
+                    "(username, password, enabled, created_at, updated_at) "
+                    "VALUES ('legacy', 'hashed-password', 1, CURRENT_TIMESTAMP, "
+                    "CURRENT_TIMESTAMP)"
+                )
+            )
+            assert (
+                conn.execute(
+                    text("SELECT is_internal FROM user WHERE username = 'legacy'")
+                ).scalar_one()
+                == 0
+            )
+
     def test_v20_rebuilds_v19_api_tokens_without_losing_data(self):
         engine = _make_v19_auth_engine()
         # Production upgrade paths may call metadata.create_all before the
