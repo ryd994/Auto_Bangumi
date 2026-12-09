@@ -159,6 +159,7 @@ export const mockConfig = {
     model: 'gpt-4o-mini',
     base_url: '',
     mode: 'fallback',
+    reasoning_effort: 'auto',
   },
   plugins: {
     allow_unsigned: false,

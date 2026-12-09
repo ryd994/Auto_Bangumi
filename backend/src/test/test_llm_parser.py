@@ -110,6 +110,25 @@ class TestOpenAIProvider:
         assert kwargs["model"] == "gpt-4o-mini"
         assert kwargs["messages"][0] == {"role": "system", "content": DEFAULT_PROMPT}
         assert kwargs["messages"][1] == {"role": "user", "content": RAW_TITLE}
+        assert kwargs["reasoning_effort"] is openai_sdk.omit
+
+    @pytest.mark.parametrize("effort", ("none", "low", "medium", "high"))
+    async def test_parse_passes_reasoning_effort(self, effort):
+        parser = self._make_parser(reasoning_effort=effort)
+        mock_create = AsyncMock(
+            return_value=SimpleNamespace(
+                choices=[
+                    SimpleNamespace(
+                        message=SimpleNamespace(parsed=Episode(**EPISODE_DICT))
+                    )
+                ]
+            )
+        )
+        parser._openai_client.chat.completions.parse = mock_create
+
+        assert await parser.parse(RAW_TITLE) == EPISODE_DICT
+        assert mock_create.await_args is not None
+        assert mock_create.await_args.kwargs["reasoning_effort"] == effort
 
     async def test_parse_api_error_returns_none(self):
         parser = self._make_parser()
@@ -160,6 +179,44 @@ class TestAnthropicProvider:
         assert kwargs["output_config"] == {
             "format": {"type": "json_schema", "schema": EPISODE_JSON_SCHEMA}
         }
+        assert kwargs["thinking"] is anthropic.omit
+
+    @pytest.mark.parametrize("effort", ("low", "medium", "high"))
+    async def test_parse_passes_reasoning_effort(self, effort):
+        parser = LLMParser(
+            api_key="sk-ant-test",
+            provider="anthropic",
+            model="claude-opus-4-8",
+            reasoning_effort=effort,
+        )
+        mock_create = AsyncMock(
+            return_value=self._stub_response("end_turn", json.dumps(EPISODE_DICT))
+        )
+        parser._anthropic_client.messages.create = mock_create
+
+        assert await parser.parse(RAW_TITLE) == EPISODE_DICT
+        assert mock_create.await_args is not None
+        kwargs = mock_create.await_args.kwargs
+        assert kwargs["thinking"] == {"type": "adaptive"}
+        assert kwargs["output_config"]["effort"] == effort
+
+    async def test_parse_can_disable_thinking(self):
+        parser = LLMParser(
+            api_key="sk-ant-test",
+            provider="anthropic",
+            model="claude-opus-4-8",
+            reasoning_effort="none",
+        )
+        mock_create = AsyncMock(
+            return_value=self._stub_response("end_turn", json.dumps(EPISODE_DICT))
+        )
+        parser._anthropic_client.messages.create = mock_create
+
+        assert await parser.parse(RAW_TITLE) == EPISODE_DICT
+        assert mock_create.await_args is not None
+        kwargs = mock_create.await_args.kwargs
+        assert kwargs["thinking"] == {"type": "disabled"}
+        assert "effort" not in kwargs["output_config"]
 
     async def test_parse_refusal_returns_none(self):
         parser = self._make_parser()
@@ -219,6 +276,68 @@ class TestGeminiProvider:
         assert kwargs["model"] == "gemini-2.5-flash"
         assert RAW_TITLE in kwargs["contents"]
         assert kwargs["config"].response_mime_type == "application/json"
+        assert kwargs["config"].thinking_config is None
+
+    async def test_parse_can_disable_thinking(self):
+        parser = LLMParser(
+            api_key="AIza-test",
+            provider="gemini",
+            model="gemini-2.5-flash",
+            reasoning_effort="none",
+        )
+        mock_generate = AsyncMock(
+            return_value=SimpleNamespace(text=json.dumps(EPISODE_DICT))
+        )
+        parser._gemini_client.aio.models.generate_content = mock_generate
+
+        assert await parser.parse(RAW_TITLE) == EPISODE_DICT
+        assert mock_generate.await_args is not None
+        config = mock_generate.await_args.kwargs["config"]
+        assert config.thinking_config.thinking_budget == 0
+
+    @pytest.mark.parametrize(
+        ("model", "effort", "expected_budget"),
+        (
+            ("gemini-2.5-flash", "low", 1024),
+            ("gemini-2.5-flash", "medium", 8192),
+            ("gemini-2.5-pro", "high", 24576),
+        ),
+    )
+    async def test_parse_sets_gemini_25_thinking_budget(
+        self, model, effort, expected_budget
+    ):
+        parser = LLMParser(
+            api_key="AIza-test",
+            provider="gemini",
+            model=model,
+            reasoning_effort=effort,
+        )
+        mock_generate = AsyncMock(
+            return_value=SimpleNamespace(text=json.dumps(EPISODE_DICT))
+        )
+        parser._gemini_client.aio.models.generate_content = mock_generate
+
+        assert await parser.parse(RAW_TITLE) == EPISODE_DICT
+        assert mock_generate.await_args is not None
+        config = mock_generate.await_args.kwargs["config"]
+        assert config.thinking_config.thinking_budget == expected_budget
+
+    async def test_parse_sets_gemini_thinking_level(self):
+        parser = LLMParser(
+            api_key="AIza-test",
+            provider="gemini",
+            model="gemini-3-pro",
+            reasoning_effort="high",
+        )
+        mock_generate = AsyncMock(
+            return_value=SimpleNamespace(text=json.dumps(EPISODE_DICT))
+        )
+        parser._gemini_client.aio.models.generate_content = mock_generate
+
+        assert await parser.parse(RAW_TITLE) == EPISODE_DICT
+        assert mock_generate.await_args is not None
+        config = mock_generate.await_args.kwargs["config"]
+        assert config.thinking_config.thinking_level.value == "HIGH"
 
     async def test_parse_api_error_returns_none(self):
         parser = self._make_parser()
